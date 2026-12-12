@@ -164,7 +164,28 @@ function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <h2>EMS<span>.</span></h2>
+        <div
+          className="logo-wrap"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            marginBottom: "24px"
+          }}
+        >
+          <img
+            src="./4e6f4143-e841-4876-a29f-6d316a95c696.webp"
+            alt="EMS Logo"
+            style={{
+              width: "38px",
+              height: "38px",
+              objectFit: "contain",
+              borderRadius: "8px"
+            }}
+          />
+          <h2 style={{ margin: 0 }}>EMS<span>.</span></h2>
+        </div>
+
         <div className="side-link active">
           <Users size={19} /> Employees
         </div>
