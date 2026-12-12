@@ -5,7 +5,26 @@ import {
 } from "lucide-react";
 import "./App.css";
 
-const API = "http://localhost:5000/api/employees";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api/employees";
+
+const initialEmployees = [
+  {
+    id: 1,
+    name: "Arun Kumar",
+    email: "arun@gmail.com",
+    department: "IT",
+    position: "Developer",
+    salary: 30000
+  },
+  {
+    id: 2,
+    name: "Priya",
+    email: "priya@gmail.com",
+    department: "HR",
+    position: "HR Executive",
+    salary: 25000
+  }
+];
 
 const emptyForm = {
   name: "",
@@ -22,16 +41,20 @@ function App() {
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
   const [error, setError] = useState("");
 
-  // Load employees
+  // Load employees (falls back to demo data if backend is unreachable)
   const fetchEmployees = async () => {
     try {
       const response = await axios.get(API);
-      setEmployees(response.data);
+      setEmployees(Array.isArray(response.data) ? response.data : []);
+      setDemoMode(false);
       setError("");
     } catch {
-      setError("Cannot connect to server. Start backend first.");
+      setEmployees(initialEmployees);
+      setDemoMode(true);
+      setError("Backend server unreachable — running in Demo Mode (changes stay in browser only).");
     } finally {
       setLoading(false);
     }
@@ -53,11 +76,36 @@ function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    try {
-      if (editingId) {
-        await axios.put(`${API}/${editingId}`, form);
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      department: form.department.trim(),
+      position: form.position.trim(),
+      salary: Number(form.salary)
+    };
+
+    if (demoMode) {
+      if (editingId !== null) {
+        setEmployees((prev) =>
+          prev.map((emp) => (emp.id === editingId ? { ...emp, ...payload } : emp))
+        );
       } else {
-        await axios.post(API, form);
+        const nextId =
+          employees.length > 0 ? Math.max(...employees.map((emp) => emp.id)) + 1 : 1;
+        setEmployees((prev) => [...prev, { id: nextId, ...payload }]);
+      }
+
+      setForm(emptyForm);
+      setEditingId(null);
+      setShowForm(false);
+      return;
+    }
+
+    try {
+      if (editingId !== null) {
+        await axios.put(`${API}/${editingId}`, payload);
+      } else {
+        await axios.post(API, payload);
       }
 
       setForm(emptyForm);
@@ -72,11 +120,11 @@ function App() {
   // Edit employee
   const handleEdit = (employee) => {
     setForm({
-      name: employee.name,
-      email: employee.email,
-      department: employee.department,
-      position: employee.position,
-      salary: String(employee.salary)
+      name: employee.name ?? "",
+      email: employee.email ?? "",
+      department: employee.department ?? "",
+      position: employee.position ?? "",
+      salary: String(employee.salary ?? "")
     });
 
     setEditingId(employee.id);
@@ -86,6 +134,11 @@ function App() {
   // Delete employee
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this employee?")) return;
+
+    if (demoMode) {
+      setEmployees((prev) => prev.filter((emp) => emp.id !== id));
+      return;
+    }
 
     try {
       await axios.delete(`${API}/${id}`);
@@ -97,8 +150,8 @@ function App() {
 
   const filteredEmployees = employees.filter((emp) =>
     [emp.name, emp.email, emp.department, emp.position]
-      .some(value =>
-        value.toLowerCase().includes(search.toLowerCase())
+      .some((value) =>
+        String(value ?? "").toLowerCase().includes(search.toLowerCase())
       )
   );
 
@@ -124,11 +177,14 @@ function App() {
             <h2>Employee Management</h2>
             <p>Manage your company employees</p>
           </div>
-          <button className="add-btn" onClick={() => {
-            setEditingId(null);
-            setForm(emptyForm);
-            setShowForm(true);
-          }}>
+          <button
+            className="add-btn"
+            onClick={() => {
+              setEditingId(null);
+              setForm(emptyForm);
+              setShowForm(true);
+            }}
+          >
             <UserPlus size={18} /> Add Employee
           </button>
         </header>
@@ -144,7 +200,7 @@ function App() {
           <div className="stat-card">
             <UserPlus size={25} />
             <p>Departments</p>
-            <h2>{new Set(employees.map(e => e.department)).size}</h2>
+            <h2>{new Set(employees.map((e) => e.department).filter(Boolean)).size}</h2>
           </div>
         </section>
 
@@ -159,7 +215,7 @@ function App() {
               <input
                 placeholder="Search employees..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
           </div>
@@ -180,13 +236,13 @@ function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredEmployees.map(emp => (
+                  {filteredEmployees.map((emp) => (
                     <tr key={emp.id}>
                       <td><strong>{emp.name}</strong></td>
                       <td>{emp.email}</td>
                       <td><span className="department">{emp.department}</span></td>
                       <td>{emp.position}</td>
-                      <td>₹{emp.salary.toLocaleString("en-IN")}</td>
+                      <td>₹{Number(emp.salary || 0).toLocaleString("en-IN")}</td>
                       <td>
                         <div className="actions">
                           <button className="edit" onClick={() => handleEdit(emp)}>
@@ -213,7 +269,7 @@ function App() {
           <div className="modal-overlay">
             <div className="modal">
               <div className="modal-head">
-                <h3>{editingId ? "Edit Employee" : "Add New Employee"}</h3>
+                <h3>{editingId !== null ? "Edit Employee" : "Add New Employee"}</h3>
                 <button className="close-btn" onClick={closeForm}>
                   <X />
                 </button>
@@ -221,28 +277,56 @@ function App() {
 
               <form onSubmit={handleSubmit}>
                 <label>Full Name</label>
-                <input name="name" value={form.name}
-                  onChange={handleChange} placeholder="Enter full name" required />
+                <input
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Enter full name"
+                  required
+                />
 
                 <label>Email</label>
-                <input name="email" type="email" value={form.email}
-                  onChange={handleChange} placeholder="Enter email" required />
+                <input
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="Enter email"
+                  required
+                />
 
                 <label>Department</label>
-                <input name="department" value={form.department}
-                  onChange={handleChange} placeholder="Enter department" required />
+                <input
+                  name="department"
+                  value={form.department}
+                  onChange={handleChange}
+                  placeholder="Enter department"
+                  required
+                />
 
                 <label>Position</label>
-                <input name="position" value={form.position}
-                  onChange={handleChange} placeholder="Enter position" required />
+                <input
+                  name="position"
+                  value={form.position}
+                  onChange={handleChange}
+                  placeholder="Enter position"
+                  required
+                />
 
                 <label>Salary (₹)</label>
-                <input name="salary" type="number" min="0" step="0.01"
-                  value={form.salary} onChange={handleChange}
-                  placeholder="Enter salary" required />
+                <input
+                  name="salary"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.salary}
+                  onChange={handleChange}
+                  placeholder="Enter salary"
+                  required
+                />
 
                 <button className="submit-btn" type="submit">
-                  {editingId ? "Update Employee" : "Save Employee"}
+                  {editingId !== null ? "Update Employee" : "Save Employee"}
                 </button>
               </form>
             </div>
