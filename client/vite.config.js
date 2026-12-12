@@ -3,5 +3,5 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  base: '/Employee-Management-System/',
+  base: '/Employee-Management-System--/',
 })
